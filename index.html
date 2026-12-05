@@ -324,7 +324,7 @@
   <a href="https://openlibrary.org/" target="_blank" rel="noopener" style="color:#8a7b66">Open Library</a>
   (Internet Archive).<br>
   Segnalazioni e suggerimenti: <span class="posta"></span>
-  · <span title="Serve a capire se un dispositivo sta usando una versione vecchia">versione del 5 dicembre 2026 · a</span>
+  · <span title="Serve a capire se un dispositivo sta usando una versione vecchia">versione del 5 dicembre 2026 · b</span>
 </footer>
 
 <div class="ov" id="ovRec">
@@ -707,6 +707,14 @@ document.getElementById("bManualSave").onclick=function(){
 function getJSON(url,opt){
   return fetch(url,opt).then(function(r){ if(!r.ok) throw new Error("http "+r.status); return r.json() });
 }
+/* titolo "di base": senza diciture di edizione né parentesi, così "Deluxe" o "Remastered" non impediscono di trovare l'album */
+function titoloBase(t){
+  return norm(String(t||"").replace(/\(.*?\)|\[.*?\]/g," ").replace(/\b(deluxe|remaster\w*|edition|edizione|expanded|bonus|special|anniversary|version|mono|stereo|live|ristampa|reissue)\b/gi," ")).replace(/\s+/g," ").trim();
+}
+function stessoArtista(a,b){
+  var x=norm(a).split(" ")[0], y=norm(b).split(" ")[0];
+  return !x || !y || x===y || norm(a).indexOf(y)>-1 || norm(b).indexOf(x)>-1;
+}
 function norm(s){ return String(s||"").toLowerCase().replace(/[’']/g,"").replace(/[^a-z0-9àèéìòù]+/g," ").trim() }
 /* pertinenza: tutte le parole cercate presenti in titolo+autore in cima;
    riassunti, guide, saggi "su" un libro e simili in fondo */
@@ -818,8 +826,8 @@ function risolviLibro(o){
   var ids={};
   if(o.p==="gb"||(o.src&&o.src.p==="gb")) ids.gb=o.id||o.src.id;
   if(o.p==="ol"||(o.src&&o.src.p==="ol")) ids.ol=o.id||o.src.id;
-  var q=(o.title||"")+" "+((o.authors||"").split(",")[0]||""), nt=norm(o.title);
-  function scegli(l){ return (l||[]).filter(function(x){ return norm(x.title)===nt })[0]||null }
+  var q=(o.title||"")+" "+((o.authors||"").split(",")[0]||""), nt=titoloBase(o.title);
+  function scegli(l){ return (l||[]).filter(function(x){ return titoloBase(x.title)===nt && (!o.authors || !x.authors || stessoArtista(x.authors,o.authors)) })[0]||null }
   var compiti=[];
   if(!ids.gb) compiti.push(gbSearch(q).then(function(l){ var a=scegli(l); if(a) ids.gb=a.id }).catch(function(){}));
   if(!ids.ol) compiti.push(olSearch(q).then(function(l){ var a=scegli(l); if(a) ids.ol=a.id }).catch(function(){}));
