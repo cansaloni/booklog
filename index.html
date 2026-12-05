@@ -881,15 +881,27 @@ function consigliLibro(s){
   hint.textContent=""; list.innerHTML='<div class="empty">Cerco…</div>';
   var gia={};
   db.shows.forEach(function(x){ if(x.src&&x.src.p==="ol") gia[x.src.id]=1; gia[norm(x.title)+"|"+norm((x.authors||"").split(",")[0])]=1 });
+  // temi del libro: da Open Library se c'è, altrimenti dalle categorie di Google Books; ultima strada, altri libri dello stesso autore
+  function soggetti(ids){
+    if(ids.ol) return getJSON("https://openlibrary.org"+ids.ol+".json").then(function(w){
+      return (w.subjects||[]).filter(function(x){ return x.length<40 }).slice(0,3);
+    }).catch(function(){ return [] });
+    if(ids.gb) return getJSON("https://www.googleapis.com/books/v1/volumes/"+ids.gb).then(function(v){
+      var c=(v.volumeInfo&&v.volumeInfo.categories)||[];
+      return c.map(function(x){ return x.split("/").pop().trim() }).filter(function(x){ return x }).slice(0,3);
+    }).catch(function(){ return [] });
+    return Promise.resolve([]);
+  }
+  function cerca(url){ return getJSON(url).then(function(j){ return j.docs||[] }).catch(function(){ return [] }) }
   risolviLibro(s).then(function(ids){
-    if(!ids.ol){ list.innerHTML='<div class="empty">Non trovo abbastanza dati per questo libro.</div>'; return }
-    return getJSON("https://openlibrary.org"+ids.ol+".json").then(function(w){
-      var soggetti=(w.subjects||[]).filter(function(x){ return x.length<40 }).slice(0,3);
-      if(!soggetti.length) throw new Error("nessun soggetto");
-      return Promise.all(soggetti.map(function(sg){
-        return getJSON("https://openlibrary.org/search.json?subject="+encodeURIComponent(sg.toLowerCase())+"&limit=12&fields=key,title,author_name,first_publish_year,cover_i,language")
-          .then(function(j){ return j.docs||[] }).catch(function(){ return [] });
-      })).then(function(liste){
+    return soggetti(ids).then(function(sogg){
+      var autore=((s.authors||"").split(",")[0]||"").trim();
+      var richieste=sogg.map(function(sg){
+        return cerca("https://openlibrary.org/search.json?subject="+encodeURIComponent(sg.toLowerCase())+"&limit=12&fields=key,title,author_name,first_publish_year,cover_i,language");
+      });
+      if(!richieste.length && autore) richieste.push(cerca("https://openlibrary.org/search.json?author="+encodeURIComponent(autore)+"&limit=12&fields=key,title,author_name,first_publish_year,cover_i,language"));
+      if(!richieste.length){ list.innerHTML='<div class="empty">Non trovo abbastanza dati per questo libro.</div>'; return }
+      return Promise.all(richieste).then(function(liste){
         var pool=[], visti={};
         liste.forEach(function(l){ l.forEach(function(d){
           if(gia[d.key]||visti[d.key]) return;
