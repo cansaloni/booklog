@@ -324,33 +324,32 @@
   <a href="https://openlibrary.org/" target="_blank" rel="noopener" style="color:#8a7b66">Open Library</a>
   (Internet Archive).<br>
   Segnalazioni e suggerimenti: <span class="posta"></span>
-  · <span title="Serve a capire se un dispositivo sta usando una versione vecchia">versione del 9 novembre 2026</span>
+  · <span title="Serve a capire se un dispositivo sta usando una versione vecchia">versione del 5 dicembre 2026 · a</span>
 </footer>
 
+<div class="ov" id="ovRec">
+  <div class="modal">
+    <h2 id="recTit">Consigli</h2>
+    <div class="hint" id="recHint"></div>
+    <div class="res" id="recList"></div>
+    <div class="mact"><span class="sp"></span><button class="btn gh" id="recClose">Chiudi</button></div>
+  </div>
+</div>
+<div class="ov" id="ovInfo" style="z-index:70">
+  <div class="modal">
+    <h2 id="infoTit"></h2>
+    <div class="res" id="infoList"></div>
+    <div class="mact"><span class="sp"></span><button class="btn gh" id="infoClose">Chiudi</button></div>
+  </div>
+</div>
 <div class="ov" id="ovAdd">
   <div class="modal">
     <h2>Aggiungi un libro</h2>
     <div class="rowf">
       <input id="sq" class="fld" placeholder="Titolo o autore, i risultati arrivano da soli…" autocomplete="off">
-      <select id="prov" class="fld" style="flex:none; max-width:170px" title="Fonte da interrogare">
-        <option value="gb">Google Books</option>
-        <option value="ol">Open Library</option>
-      </select>
-      <button class="btn" id="bKeys" style="flex:none" title="Chiave di Google Books">⚙ Chiave</button>
     </div>
     <div class="res" id="res"></div>
     <div class="hint" id="hintProv"></div>
-    <div id="keyBox" hidden>
-      <label>Chiave Google Books — quella condivisa è già attiva per tutti</label>
-      <div class="rowf">
-        <input id="gbKey" class="fld" placeholder="chiave tua · facoltativa" autocomplete="off">
-        <button class="btn" id="bKey" style="flex:none">Salva</button>
-      </div>
-      <div class="hint">
-        Serve solo se la chiave condivisa raggiunge il limite giornaliero. Resta su questo
-        dispositivo; svuotando il campo si torna a quella condivisa.
-      </div>
-    </div>
     <div class="mact">
       <button class="btn gh" id="bManualToggle" title="Solo se il libro non esiste in nessun archivio">Non lo trovo</button>
       <span class="sp"></span>
@@ -602,7 +601,7 @@ function detailHtml(s){
     '<label>Nota</label><textarea class="fld" rows="2" data-f="note" data-i="'+s.id+'" placeholder="Chi te l\'ha consigliato, cosa ti ha lasciato…">'+esc(s.note||"")+'</textarea>'+
     '<div class="fin">Aggiunto il '+new Date(s.added).toLocaleDateString("it-IT")+
     (s.publisher?' · '+esc(s.publisher):'')+(s.isbn?' · ISBN '+esc(s.isbn):'')+
-    (s.src?' · fonte '+nomeFonte(s.src.p):' · inserito a mano')+
+
     (w?' · <a href="'+esc(w.href)+'" target="_blank" rel="noopener" style="color:var(--acc)">scheda</a>':'')+'</div>'+
     '</div>';
 }
@@ -625,7 +624,8 @@ function card(s){
      (st==="done"?'<button class="btn sm" data-a="undone" data-i="'+s.id+'" title="Rimettilo fra quelli da leggere">↩ Da leggere</button>'
                  :'<button class="btn sm" data-a="done" data-i="'+s.id+'" title="Segna come letto">✓ Letto</button>')+
      '<button class="btn sm" data-a="edit" data-i="'+s.id+'">'+(s.openDet?"▴":"▾")+' Dettagli</button>'+
-     (w?'<a class="info" href="'+esc(w.href)+'" target="_blank" rel="noopener" title="'+esc(w.tip)+'">↗ Info</a>':'')+
+     '<button class="btn sm gh" data-a="info" data-i="'+s.id+'" title="Apri le schede di questo libro">↗ Info</button>'+
+     (s.done?'<button class="btn sm gh" data-a="consigli" data-i="'+s.id+'" title="Cinque libri simili a questo">✨ Consigli</button>':'')+
      (!s.done?'<span class="pagina" title="Pagina a cui sei arrivato">pag. <input class="fld" data-f="page" data-i="'+s.id+'" value="'+(s.page||"")+'" inputmode="numeric" placeholder="0">'+
        (s.pages?' di '+s.pages+(s.page>0?' · '+p+'%':''):'')+
        (s.page>0?' <button class="btn sm" data-a="piu" data-i="'+s.id+'" title="Dieci pagine avanti">+10</button>':'')+'</span>':'')+
@@ -640,6 +640,8 @@ function card(s){
 document.addEventListener("click",function(ev){
   var b=ev.target.closest("[data-a]"); if(!b) return;
   var a=b.dataset.a, s=find(b.dataset.i); if(!s) return;
+  if(a==="info"){ apriInfoLibro(s); return }
+  if(a==="consigli"){ consigliLibro(s); return }
   if(a==="edit"){ s.openDet=!s.openDet; render(); return }
   if(a==="del"){ removeShow(s); return }
   if(a==="rate"){ var v=Number(b.dataset.v); s.rating=(s.rating===v)?0:v; tocca(s,true); render(); return }
@@ -684,9 +686,7 @@ var ovAdd=document.getElementById("ovAdd");
 function openAdd(){
   ovAdd.classList.add("on");
   document.getElementById("mManual").hidden=true;
-  document.getElementById("keyBox").hidden=true;
   var sq=document.getElementById("sq"); sq.value=""; document.getElementById("res").innerHTML="";
-  document.getElementById("hintProv").textContent=hintFonte();
   setTimeout(function(){ sq.focus() },50);
 }
 document.getElementById("bAdd").onclick=openAdd;
@@ -696,11 +696,6 @@ document.getElementById("bManualToggle").onclick=function(){
   var m=document.getElementById("mManual"); m.hidden=!m.hidden;
   if(!m.hidden){ document.getElementById("mT").value=document.getElementById("sq").value; document.getElementById("mT").focus() }
 };
-document.getElementById("bKeys").onclick=function(){ var k=document.getElementById("keyBox"); k.hidden=!k.hidden };
-document.getElementById("bKey").onclick=function(){
-  cfg.gbKey=document.getElementById("gbKey").value.trim(); saveCfg(); toast(cfg.gbKey?"Chiave salvata":"Si usa la chiave condivisa"); cerca();
-};
-document.getElementById("prov").onchange=function(){ cfg.prov=this.value; saveCfg(); cerca() };
 document.getElementById("bManualSave").onclick=function(){
   var t=document.getElementById("mT").value.trim();
   if(!t){ toast("Il titolo è obbligatorio"); return }
@@ -781,50 +776,150 @@ function olSearch(q){
       }));
     });
 }
-function nomeFonte(p){ return p==="ol"?"Open Library":"Google Books" }
-function hintFonte(){
-  return cfg.prov==="ol"
-    ? "Open Library è l'archivio libero di Internet Archive: ragiona per titolo originale, quindi cerca «Nineteen Eighty-Four», non «1984»."
-    : "Google Books: edizioni italiane in cima, con editore, pagine e copertina. Se un libro manca, prova Open Library.";
-}
+/* ricerca unica: Google Books e Open Library insieme, senza doppioni */
 function cerca(){
-  var q=document.getElementById("sq").value.trim(), res=document.getElementById("res"), hint=document.getElementById("hintProv");
-  hint.textContent=hintFonte();
+  var q=document.getElementById("sq").value.trim(), res=document.getElementById("res");
   if(q.length<2){ res.innerHTML=""; return }
   var mio=++cerca._n;
   res.innerHTML='<div class="empty">Cerco…</div>';
-  var ripiego=false;
-  (cfg.prov==="ol"?olSearch(q):gbSearch(q).catch(function(err){
-      // Google non risponde (quota finita o rete): si ripiega su Open Library, dicendolo
-      ripiego=/429/.test(err.message)?"Google Books ha esaurito la quota di oggi":"Google Books non raggiungibile";
-      return olSearch(q);
-    })).then(function(lista){
-    if(cfg.prov!=="ol" && !lista.length && !ripiego){ ripiego="Niente su Google Books"; return olSearch(q).catch(function(){ return [] }) }
-    return lista;
-  }).then(function(lista){
-    if(ripiego) hint.textContent=ripiego+": risultati da Open Library (titoli originali). Con una chiave tua in ⚙ Chiave la quota è personale.";
+  Promise.all([
+    gbSearch(q).catch(function(){ return [] }),
+    olSearch(q).catch(function(){ return [] })
+  ]).then(function(r){
     if(mio!==cerca._n) return;
-    cerca._ultimi=lista;
-    if(!lista.length){ res.innerHTML='<div class="empty">Nessun risultato</div>'; return }
-    res.innerHTML=lista.map(function(a,i){
-      return '<button class="ri" data-r="'+i+'">'+(a.thumb?'<img src="'+esc(a.thumb)+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">':'<span style="width:36px;flex:none"></span>')+
-        '<span style="flex:1;min-width:0"><span class="n">'+esc(a.title)+'</span>'+
-        '<span class="src '+a.p+'">'+nomeFonte(a.p)+'</span><br>'+
+    var visti={}, tutti=[];
+    r[0].concat(r[1]).forEach(function(a){ var k=chiave(a); if(visti[k]) return; visti[k]=1; tutti.push(a) });
+    cerca._ultimi=tutti.slice(0,30);
+    if(!cerca._ultimi.length){ res.innerHTML='<div class="empty">Nessun risultato: prova con un altro titolo o con l\'autore.</div>'; return }
+    res.innerHTML=cerca._ultimi.map(function(a,i){
+      return '<div class="ri">'+(a.thumb?'<img src="'+esc(a.thumb)+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">':'<span style="width:36px;flex:none"></span>')+
+        '<span style="flex:1;min-width:0"><span class="n">'+esc(a.title)+'</span><br>'+
         '<span class="s">'+esc(a.authors||"autore sconosciuto")+(a.year?" · "+esc(a.year):"")+(a.pages?" · "+a.pages+" pagine":"")+
-        (a.publisher?" · "+esc(a.publisher):"")+(a.lang&&a.lang!=="it"?" · "+esc(a.lang):"")+'</span></span></button>';
+        (a.publisher?" · "+esc(a.publisher):"")+(a.lang&&a.lang!=="it"?" · "+esc(a.lang):"")+'</span></span>'+
+        '<span style="display:flex; gap:6px; flex:none"><button class="btn sm gh" data-binfo="'+i+'" title="Confronta le schede, senza aggiungerlo">↗ Info</button>'+
+        '<button class="btn sm" data-badd="'+i+'">+ Aggiungi</button></span></div>';
     }).join("");
-  }).catch(function(err){
-    if(mio!==cerca._n) return;
-    res.innerHTML='<div class="empty">'+(/429/.test(err.message)?"Google Books ha esaurito la quota di oggi: prova Open Library o inserisci una chiave tua (⚙ Chiave)":"Fonte non raggiungibile")+'</div>';
-  });
+  }).catch(function(){ if(mio===cerca._n) res.innerHTML='<div class="empty">Fonti non raggiungibili: riprova tra poco.</div>' });
 }
 cerca._n=0;
 document.getElementById("sq").addEventListener("input",function(){ clearTimeout(cerca._t); cerca._t=setTimeout(cerca,350) });
 document.getElementById("res").addEventListener("click",function(e){
-  var b=e.target.closest("[data-r]"); if(!b) return;
-  var a=cerca._ultimi[Number(b.dataset.r)]; if(!a) return;
+  var inf=e.target.closest("[data-binfo]");
+  if(inf){ var ai=cerca._ultimi[Number(inf.dataset.binfo)]; if(ai) apriInfoLibro(ai); return }
+  var b=e.target.closest("[data-badd]"); if(!b) return;
+  var a=cerca._ultimi[Number(b.dataset.badd)]; if(!a) return;
   addShow(a);
 });
+/* ↗ Info: le due schede, cercate per titolo e autore se manca l'altra; link di ricerca come ripiego */
+var cacheLibri={};
+function risolviLibro(o){
+  var chiave=(o.src&&o.src.id)||(o.title+"|"+(o.authors||""));
+  if(cacheLibri[chiave]) return Promise.resolve(cacheLibri[chiave]);
+  var ids={};
+  if(o.p==="gb"||(o.src&&o.src.p==="gb")) ids.gb=o.id||o.src.id;
+  if(o.p==="ol"||(o.src&&o.src.p==="ol")) ids.ol=o.id||o.src.id;
+  var q=(o.title||"")+" "+((o.authors||"").split(",")[0]||""), nt=norm(o.title);
+  function scegli(l){ return (l||[]).filter(function(x){ return norm(x.title)===nt })[0]||null }
+  var compiti=[];
+  if(!ids.gb) compiti.push(gbSearch(q).then(function(l){ var a=scegli(l); if(a) ids.gb=a.id }).catch(function(){}));
+  if(!ids.ol) compiti.push(olSearch(q).then(function(l){ var a=scegli(l); if(a) ids.ol=a.id }).catch(function(){}));
+  return Promise.all(compiti).then(function(){ cacheLibri[chiave]=ids; return ids });
+}
+function schedeLibro(o,ids){
+  var q=encodeURIComponent((o.title||"")+" "+((o.authors||"").split(",")[0]||""));
+  return [
+    ids.gb ? {nome:"Google Books", href:"https://books.google.it/books?id="+ids.gb}
+           : {nome:"Cerca su Google Books", href:"https://www.google.it/search?tbm=bks&q="+q},
+    ids.ol ? {nome:"Open Library", href:"https://openlibrary.org"+ids.ol}
+           : {nome:"Cerca su Open Library", href:"https://openlibrary.org/search?q="+q}
+  ];
+}
+function disegnaPannelloLibro(o,ids){
+  document.getElementById("infoTit").textContent="Schede del libro";
+  var sopra='<div style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-start">'+
+    '<div style="display:flex; gap:12px; align-items:flex-start; flex:1 1 220px; min-width:0">'+
+      (o.cover||o.thumb?'<img src="'+esc(o.cover||o.thumb)+'" alt="" style="width:64px; height:92px; object-fit:cover; border-radius:6px; flex:none" onerror="this.style.visibility=\'hidden\'">':'')+
+      '<div style="min-width:0"><div style="font-weight:600; font-size:15px">'+esc(o.title)+'</div>'+
+      '<div class="s" style="color:var(--dim); font-size:12.5px; margin-top:2px">'+esc(o.authors||"")+(o.year?' · '+esc(o.year):'')+'</div></div></div>'+
+    '<div style="display:flex; flex-direction:column; gap:6px; flex:0 1 230px; min-width:180px">'+
+      schedeLibro(o,ids).map(function(x){
+        return '<a class="btn sm" href="'+esc(x.href)+'" target="_blank" rel="noopener noreferrer" style="text-decoration:none; text-align:left">'+esc(x.nome)+'</a>';
+      }).join("")+
+    '</div></div>';
+  document.getElementById("infoList").innerHTML=sopra;
+}
+var pannelloLibro="";
+function apriInfoLibro(o){
+  var chiave=(o.src&&o.src.id)||(o.id)||(o.title+"|"+(o.authors||""));
+  pannelloLibro=chiave;
+  function aperto(){ return pannelloLibro===chiave && document.getElementById("ovInfo").classList.contains("on") }
+  document.getElementById("ovInfo").classList.add("on");
+  if(cacheLibri[chiave]){ disegnaPannelloLibro(o,cacheLibri[chiave]); return }
+  document.getElementById("infoTit").textContent="Schede del libro";
+  document.getElementById("infoList").innerHTML='<div class="empty">Carico le schede…</div>';
+  var tempo=new Promise(function(res){ setTimeout(function(){ res(null) },4000) });
+  Promise.race([risolviLibro(o),tempo]).then(function(ids){ if(aperto()) disegnaPannelloLibro(o,ids||{}) });
+}
+document.getElementById("infoClose").onclick=function(){ document.getElementById("ovInfo").classList.remove("on") };
+document.getElementById("ovInfo").addEventListener("click",function(e){ if(e.target===this) this.classList.remove("on") });
+
+/* cinque libri simili a uno letto: si cercano i soggetti del libro su Open Library, poi altri libri
+   con gli stessi soggetti; a ogni apertura se ne scelgono cinque diversi */
+var cacheRecLibri={};
+function consigliLibro(s){
+  document.getElementById("recTit").textContent="Simili a «"+s.title+"»";
+  var hint=document.getElementById("recHint"), list=document.getElementById("recList");
+  document.getElementById("ovRec").classList.add("on");
+  hint.textContent=""; list.innerHTML='<div class="empty">Cerco…</div>';
+  var gia={};
+  db.shows.forEach(function(x){ if(x.src&&x.src.p==="ol") gia[x.src.id]=1; gia[norm(x.title)+"|"+norm((x.authors||"").split(",")[0])]=1 });
+  risolviLibro(s).then(function(ids){
+    if(!ids.ol){ list.innerHTML='<div class="empty">Non trovo abbastanza dati per questo libro.</div>'; return }
+    return getJSON("https://openlibrary.org"+ids.ol+".json").then(function(w){
+      var soggetti=(w.subjects||[]).filter(function(x){ return x.length<40 }).slice(0,3);
+      if(!soggetti.length) throw new Error("nessun soggetto");
+      return Promise.all(soggetti.map(function(sg){
+        return getJSON("https://openlibrary.org/search.json?subject="+encodeURIComponent(sg.toLowerCase())+"&limit=12&fields=key,title,author_name,first_publish_year,cover_i,language")
+          .then(function(j){ return j.docs||[] }).catch(function(){ return [] });
+      })).then(function(liste){
+        var pool=[], visti={};
+        liste.forEach(function(l){ l.forEach(function(d){
+          if(gia[d.key]||visti[d.key]) return;
+          var kn=norm(d.title)+"|"+norm((d.author_name||[])[0]||"");
+          if(gia[kn]) return;
+          visti[d.key]=1;
+          pool.push({p:"ol", id:d.key, title:d.title||"", authors:(d.author_name||[]).slice(0,3).join(", "),
+                     year:d.first_publish_year?String(d.first_publish_year):"", pages:0,
+                     cover:d.cover_i?"https://covers.openlibrary.org/b/id/"+d.cover_i+"-L.jpg":"",
+                     thumb:d.cover_i?"https://covers.openlibrary.org/b/id/"+d.cover_i+"-S.jpg":"",
+                     publisher:"", lang:"", isbn:"", url:"https://openlibrary.org"+d.key });
+        }) });
+        for(var j=pool.length-1;j>0;j--){ var x=Math.floor(Math.random()*(j+1)), t=pool[j]; pool[j]=pool[x]; pool[x]=t }
+        var scelti=pool.slice(0,5);
+        if(!scelti.length){ list.innerHTML='<div class="empty">Nessun suggerimento nuovo per ora.</div>'; return }
+        cacheRecLibri=scelti;
+        hint.textContent="Libri che non hai ancora in lista, dagli stessi temi di quello che hai letto.";
+        list.innerHTML=scelti.map(function(a,i){
+          return '<div class="ri">'+(a.thumb?'<img src="'+esc(a.thumb)+'" alt="" onerror="this.style.visibility=\'hidden\'">':'<span style="width:36px;flex:none"></span>')+
+            '<span style="flex:1; min-width:0"><span class="n">'+esc(a.title)+'</span><br><span class="s">'+esc(a.authors||"autore sconosciuto")+(a.year?" · "+esc(a.year):"")+'</span></span>'+
+            '<span style="display:flex; gap:6px; flex:none"><button class="btn sm gh" data-recinfo="'+i+'">↗ Info</button>'+
+            '<button class="btn sm" data-recadd="'+i+'">+ Aggiungi</button></span></div>';
+        }).join("");
+      });
+    });
+  }).catch(function(){ list.innerHTML='<div class="empty">Non riesco a cercare consigli ora: riprova tra poco.</div>' });
+}
+document.getElementById("recClose").onclick=function(){ document.getElementById("ovRec").classList.remove("on") };
+document.getElementById("ovRec").addEventListener("click",function(e){ if(e.target===this) this.classList.remove("on") });
+document.getElementById("recList").addEventListener("click",function(e){
+  var inf=e.target.closest("[data-recinfo]"), add=e.target.closest("[data-recadd]");
+  if(inf){ var d=cacheRecLibri[Number(inf.dataset.recinfo)]; if(d) apriInfoLibro(d); return }
+  if(!add) return;
+  var a=cacheRecLibri[Number(add.dataset.recadd)]; if(!a) return;
+  document.getElementById("ovRec").classList.remove("on");
+  addShow(a);
+});
+
 function addShow(o){
   var dup=db.shows.filter(function(s){ return o.src?(s.src && s.src.p===o.src.p && String(s.src.id)===String(o.src.id)):false })[0]
        || (o.p?db.shows.filter(function(s){ return s.src && s.src.p===o.p && String(s.src.id)===String(o.id) })[0]:null);
@@ -1083,8 +1178,6 @@ document.addEventListener("change",function(e){
 document.getElementById("fvoto").addEventListener("change",render);
 document.addEventListener("keydown",function(e){ if(e.key==="Escape"){ ovAdd.classList.remove("on"); ovAcc.classList.remove("on") } });
 loadCfg();
-document.getElementById("prov").value=cfg.prov||"gb";
-document.getElementById("gbKey").value=cfg.gbKey||"";
 loadSess();
 try{ var tsalv=localStorage.getItem(KEY+":tab"); if(COLS.indexOf(tsalv)>-1) tabAttiva=tsalv }catch(e){}
 try{
